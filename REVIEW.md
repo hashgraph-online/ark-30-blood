@@ -26,6 +26,8 @@ python3 -B review.py ark-30-blood-0.4.0-macos-arm64.zip macos-arm64 7f81cf0299c0
 
 ## Checks
 
+- The [committed-package run](https://github.com/hashgraph-online/ark-30-blood/actions/runs/52375724497) rebuilt all three kits with identical library and inner ZIP hashes. A fresh Mac consumer installed the pinned package from private GitHub over HTTPS, fetched offline and passed eight release tests. The [one-hour results](soak/RESULTS.md) cover all three targets.
+- During the earlier snapshot evaluation the local macOS AddressSanitizer runtime timed out even on a standalone C control. The sanitizer results used here come from the clean hosted machines. All three ran the registry-backed consumer successfully.
 - Two Rust ABI tests, two archive review tests, eight optimized Blood workspace tests, eight extracted-kit tests and eight consumer tests passed on each runner. Rustfmt, Clippy with warnings denied and Blood lint passed. The native diagnostics also ran all eight consumer tests separately under AddressSanitizer, UndefinedBehaviorSanitizer and both allocator guard modes. The Rust archive itself stays prebuilt.
 - The published crate passed 23 additional tests on macOS ARM64 covering the application host, migration, dual-key compatibility and portable verification. The supplemental upstream run used its own lockfile and Rust 1.89.0 for the optional SQLite test dependency. The Blood build does not enable SQLite or the CLI.
 - Cargo Audit scanned 105 dependencies with the updated registry index and [RustSec database](https://github.com/RustSec/advisory-db/tree/9cf119a0fb78a6366f6b65fe71e6a8bdee3d52e8) containing 1,695 advisories. It exited successfully with warnings denied. Its scope is the Cargo lock.

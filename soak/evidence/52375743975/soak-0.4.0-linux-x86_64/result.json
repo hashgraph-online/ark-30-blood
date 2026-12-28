@@ -1,0 +1,65 @@
+{
+  "negative_control": "assertion_failed in example.proofs",
+  "platform": "linux-x86_64",
+  "blood": "blood 0.0.25 (store vintage #e480e909)",
+  "package_commit": "59ec4a406205db22c91c53029e37a310d7d506f1",
+  "harness_commit": "5293aa69edb867dbc9e67091e92bf83538c5cb71",
+  "harness_dirty": false,
+  "library_sha256": "41004ca5a53bb55bf2d790dd01a42b5b899fd93048f7a58cf8813c9094402322",
+  "registry": {
+    "name": "hol-ark30-adaptive",
+    "version": "0.4.0",
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "f2297159f778b22a0f17f118df829199b3ce5082a3b450f01fc7f1637198d5d4",
+    "features": [
+      "app"
+    ]
+  },
+  "cargo_lock_sha256": "9b70fca9cb6e36cb4028a63a73e19de9d37aa7aac045dc855af83556b9181c32",
+  "executable_sha256": "2fed998e374c200b1ec91746152cb0b1ea52d6b455bbe611dbc225580e34adb2",
+  "cases_sha256": "f15a3bd681bebe52186c16119277fe4b524525c657be8e21c0088442cb2e9b34",
+  "fixture_sha256": {
+    "example/fixtures/preview.txt": "3b9d0987cb4eae3d9b5f442cf4e4b251eb428ab71a7757955cc0a01520d8e9a6",
+    "example/fixtures/sample/evidence.json": "cf7f6fbfccf94cc0a3c6823d7a1bddbc991f6dc35ca2a8fdb2f2fca3fda66953",
+    "example/fixtures/sample/receipt.json": "13d042d5ba331cc84fa998ea315a48491da6ace9ebba8ef972a73f901f241a4c",
+    "example/fixtures/sample/pin.txt": "17e6fb1401f80dee8c2d0ae8fb61e7fe739c8e36778f4de5eb8001d25433b8f9",
+    "example/fixtures/openssl-v1.json": "812a82ab24cd9bc27f74e516832c9b0dc00505b7c5f7db0987f3f8db3a261773",
+    "example/fixtures/dual.json": "4c7d3b3c2035c46690cd9880b74151163d9f42ddb84fd148521020ce89db5d47",
+    "example/fixtures/dual-reversed.json": "db0705afe5465d1f324bd0d95703cc0a46567c0d4b7089f3d24007704dfbe299",
+    "example/fixtures/transition.json": "0bd540ead35c8d8471291fcc8d56882909c9dce6b40834456a65faa71d58b61a"
+  },
+  "run_id": "52375743975",
+  "attempt": "1",
+  "seconds": 3600,
+  "workers": 2,
+  "results": [
+    {
+      "worker": 1,
+      "started": "2026-12-28T20:09:06.882+00:00",
+      "finished": "2026-12-28T21:09:06.894+00:00",
+      "host_ns": 3600012192890,
+      "elapsed_ns": 3600007878344,
+      "cycles": 44372,
+      "worst_cycle_ns": 175581787,
+      "samples": 359,
+      "initial_rss_kib": 5844,
+      "peak_rss_kib": 5896,
+      "trace_sha256": "81e7adf28d1ad13f10b67bf68e4001deaaa3180ade8d83b62e31b30be6fbe0af"
+    },
+    {
+      "worker": 2,
+      "started": "2026-12-28T20:09:06.882+00:00",
+      "finished": "2026-12-28T21:09:06.917+00:00",
+      "host_ns": 3600034749327,
+      "elapsed_ns": 3600031880759,
+      "cycles": 44327,
+      "worst_cycle_ns": 170868163,
+      "samples": 359,
+      "initial_rss_kib": 5820,
+      "peak_rss_kib": 5872,
+      "trace_sha256": "32d52c15b9a82c905e6cdbfdb6167cd3430094df69fb8cc9df1dd89fd701de79"
+    }
+  ],
+  "cycles": 88699,
+  "status": "pass"
+}

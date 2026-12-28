@@ -62,7 +62,9 @@ The packaging command runs offline after toolchain setup and Cargo fetch. It che
 
 ## Authority and post-quantum validation
 
-See the [one-hour soak and policy-transition checks](SOAK.md). Run `python3 -B soak/run.py --out out/hour` against the pinned package on a supported host. For the shorter eight-test consumer suite with native diagnostics, run `python3 -B test_install.py --reviewed --diagnostics`. The latter exercises a Root-authorized policy change followed by a Hybrid Standard approval. Both commands use synthetic inputs.
+The [28 December 2026 results](soak/RESULTS.md) cover six one-hour workers and 32,557,512 API calls across the three native targets. All expected outcomes matched. The [saved traces](soak/evidence/52375743975/) can be checked offline.
+
+See the [one-hour soak and policy-transition checks](SOAK.md). Run `python3 -B soak/run.py --out out/hour` against the pinned package on a supported host. For the shorter eight-test consumer suite with native diagnostics, run `python3 -B test_install.py --reviewed --diagnostics`. Both commands use synthetic inputs to check a Root-authorized policy change followed by a Hybrid Standard approval.
 
 ## Interface and trust
 

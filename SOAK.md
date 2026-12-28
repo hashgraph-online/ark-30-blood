@@ -1,5 +1,7 @@
 # ARK-30 0.4.0 in Blood
 
+[Read the results and reproduce the evidence checks](soak/RESULTS.md) for the published Rust crate.
+
 This suite tests the private [reviewed packages](packages/manifest.json) as a Blood application would install them. The [one-hour run](https://github.com/hashgraph-online/ark-30-blood/actions/workflows/soak.yml) is manual so an ordinary push does not consume an hour of hosted time on three runners. It uses read-only repository access. The worker receives synthetic fixtures and has no executor or live signer.
 
 ## Run locally
