@@ -1,0 +1,163 @@
+namespace example
+
+// Runs in a disposable consumer next to the existing example fixtures and
+// mock wallet. No signer, dispatcher or storage service is connected.
+@derive(std.Json)
+priv struct Trial {
+    original: Vector
+    damaged: Vec<str>
+}
+
+priv fn proofs(cases: Vec<Trial>) needs { ark30.Native } fails { ark30.Error, std.json.Bad } {
+    let op = "fixture.approve"
+    let payload = "portable approval 1042"
+    let profiles: Vec<ark30.Profile> = [.Classical, .HybridStandard, .HybridProtected, .Standard, .Protected, .Root]
+    let components: Vec<u64> = [1, 2, 3, 1, 2, 2]
+    assert cases.len() == 6
+    for i in 0..cases.len() {
+        let row = cases[i].original
+        let t = std.json.decode<Timing>(row.proof)?
+        let pin = t.anchor_id
+        let profile = profiles[i]
+        let now = t.issued_at
+        let other = cases[(i + 1) % 6].original
+        assert profile == row.profile
+        assert cases[i].damaged.len() == components[i]
+        let good = ark30.verify_proof(row.proof, row.before, pin, op, payload, profile, now)?
+        assert !good.committed && good.kind == "proof" && good.profile == profile
+        assert good.next_sequence == "1"
+        assert std.json.decode<std.json.Value>(good.candidate_checkpoint)? == std.json.decode<std.json.Value>(row.after)?
+
+        let replay = try ark30.verify_proof(row.proof, good.candidate_checkpoint, pin, op, payload, profile, now)
+        assert replay is .Err(.Rejected)
+        let expired = try ark30.verify_proof(row.proof, row.before, pin, op, payload, profile, t.expires_at)
+        assert expired is .Err(.Rejected)
+        let terms = try ark30.verify_proof(row.proof, row.before, pin, op, "different", profile, now)
+        assert terms is .Err(.Rejected)
+        let operation = try ark30.verify_proof(row.proof, row.before, pin, "other", payload, profile, now)
+        assert operation is .Err(.Rejected)
+        let level = try ark30.verify_proof(row.proof, row.before, pin, op, payload, other.profile, now)
+        assert level is .Err(.Rejected)
+        let bad_pin = std.json.decode<Timing>(other.proof)?.anchor_id
+        let trust = try ark30.verify_proof(row.proof, row.before, bad_pin, op, payload, profile, now)
+        assert trust is .Err(.Rejected)
+        let state = try ark30.verify_proof(row.proof, other.before, pin, op, payload, profile, now)
+        assert state is .Err(.Rejected)
+        for variant in cases[i].damaged {
+            let tampered = try ark30.verify_proof(variant, row.before, pin, op, payload, profile, now)
+            assert tampered is .Err(.Rejected)
+        }
+
+        // After rejection, the original still works up to the exclusive expiry.
+        let again = ark30.verify_proof(row.proof, row.before, pin, op, payload, profile, t.expires_at - 1)?
+        assert again.candidate_checkpoint == good.candidate_checkpoint && !again.committed
+    }
+}
+
+priv fn history(evidence: str, receipt: str, pin: str, action: ark30.ExpectedAction)
+    needs { ark30.Native } fails { ark30.Error } {
+    let wrong_pin = pin.replace("0", "1")
+    assert wrong_pin != pin
+    let untrusted = try ark30.verify_receipt(evidence, receipt, wrong_pin, action)
+    assert untrusted is .Err(.Rejected)
+    let altered = try ark30.verify_receipt(evidence, receipt.replace("job-814", "job-815"), pin, action)
+    assert altered is .Err(.Rejected)
+    let duplicate = receipt.replace(r#""tenant""#, r#""tenant":"sandbox","tenant""#)
+    let ambiguous = try ark30.verify_receipt(evidence, duplicate, pin, action)
+    assert ambiguous is .Err(.Rejected)
+    let modified = try ark30.verify_receipt(evidence.replace("job-814", "job-815"), receipt, pin, action)
+    assert modified is .Err(.Rejected)
+    let wrong = action.clone()
+    wrong.tenant = "unrelated"
+    let tenant = try ark30.verify_receipt(evidence, receipt, pin, wrong)
+    assert tenant is .Err(.Rejected)
+    wrong = action.clone()
+    wrong.approver = "other"
+    let principal = try ark30.verify_receipt(evidence, receipt, pin, wrong)
+    assert principal is .Err(.Rejected)
+    wrong = action.clone()
+    wrong.revision = "2"
+    let version = try ark30.verify_receipt(evidence, receipt, pin, wrong)
+    assert version is .Err(.Rejected)
+    wrong = action.clone()
+    wrong.profile = .Standard
+    let policy = try ark30.verify_receipt(evidence, receipt, pin, wrong)
+    assert policy is .Err(.Rejected)
+    wrong = action.clone()
+    wrong.fields.insert("project", "other")
+    let fields = try ark30.verify_receipt(evidence, receipt, pin, wrong)
+    assert fields is .Err(.Rejected)
+    let ok = ark30.verify_receipt(evidence, receipt, pin, action)?
+    assert ok.kind == "historical" && ok.delivery == "unknown"
+    assert ok.policy == "1" && ok.sequence == "1" && ok.effect == "job-814"
+    assert ok.tenant == action.tenant && ok.approver == action.approver && ok.profile == action.profile
+}
+
+priv fn wallet(f: WalletFixture, first: ark30.Algorithm)
+    needs { ark30.Native } fails { ark30.Error, std.json.Bad, std.Malformed } {
+    let action = wallet_terms()
+    let stale = try ark30.review_action(f.review, f.checkpoint, f.pin, action, f.now + 60)
+    assert stale is .Err(.Rejected)
+    let other = action.clone()
+    other.request = "req-815"
+    let mismatch = try ark30.review_action(f.review, f.checkpoint, f.pin, other, f.now)
+    assert mismatch is .Err(.Rejected)
+    provide { Replay(f.clone(), .Decline) } {
+        let refused = try ark30.review_and_sign(f.review, f.checkpoint, f.pin, action)
+        assert refused is .Err(.Refused)
+    }
+    provide { Replay(f.clone(), .BadSignature) } {
+        let invalid = try ark30.review_and_sign(f.review, f.checkpoint, f.pin, action)
+        assert invalid is .Err(.Rejected)
+    }
+    provide { Replay(f.clone(), .WrongLength) } {
+        let short = try ark30.review_and_sign(f.review, f.checkpoint, f.pin, action)
+        assert short is .Err(.SignerFailed)
+    }
+    let display = ark30.review_action(f.review, f.checkpoint, f.pin, action, f.now)?
+    assert display.slots.len() == 2
+    assert display.slots[0].algorithm == first && display.slots[1].algorithm != first
+    assert display.effect == action.effect && display.pin == f.pin && display.profile == action.profile
+    provide { Replay(f.clone(), .Approve) } {
+        let signed = ark30.review_and_sign(f.review, f.checkpoint, f.pin, action)?
+        let proof = std.json.decode<SignedProof>(signed)?
+        let payload = std.enc.hex_decode_vec(proof.payload)?
+        let result = ark30.verify_proof(signed, f.checkpoint, f.pin, action.operation, payload, action.profile, f.now)?
+        assert !result.committed && result.profile == .HybridStandard
+        let replay = try ark30.verify_proof(signed, result.candidate_checkpoint, f.pin, action.operation, payload, action.profile, f.now)
+        assert replay is .Err(.Rejected)
+    }
+}
+
+pub fn main() fails { std.sys.IoError, std.json.Bad, std.Malformed, ark30.Error } {
+    provide { std.sys.Host, ark30.Native } {
+        let cases = std.json.decode<Vec<Trial>>(std.sys.Fs.read_text("cases.json")?)?
+        let duration = std.json.decode<u64>(std.sys.Fs.read_text("duration.json")?)?
+        let evidence = std.sys.Fs.read_text("$KIT/sample/evidence.json")?
+        let receipt = std.sys.Fs.read_text("$KIT/sample/receipt.json")?
+        let pin = std.sys.Fs.read_text("$KIT/sample/pin.txt")?.trim()
+        let action = expected(std.sys.Fs.read("$KIT/preview.txt")?)
+        let a = std.json.decode<WalletFixture>(std.sys.Fs.read_text("$KIT/dual.json")?)?
+        let b = std.json.decode<WalletFixture>(std.sys.Fs.read_text("$KIT/dual-reversed.json")?)?
+        let count: u64 = 0
+        let start = std.sys.Clock.now()
+        let last = start
+        let slowest: u64 = 0
+        loop {
+            let before = std.sys.Clock.now()
+            proofs(cases)?
+            history(evidence, receipt, pin, action)?
+            wallet(a, .Ed25519)?
+            wallet(b, .Secp256k1)?
+            count += 1
+            let now = std.sys.Clock.now()
+            if now - before > slowest { slowest = now - before }
+            let elapsed = now - start
+            if elapsed >= duration || now - last >= 10000000000 {
+                std.sys.Stdio.write_out("$count $elapsed $slowest\n")?
+                last = now
+            }
+            if elapsed >= duration { break }
+        }
+    }
+}

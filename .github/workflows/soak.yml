@@ -1,0 +1,58 @@
+name: Blood authority and PQC soak
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            platform: macos-arm64
+            digest: d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566
+          - runner: ubuntu-24.04-arm
+            platform: linux-arm64
+            digest: 68a0dd09f4386ee8a39c4120857e015fc94afa1830ca98341bb7a0fb294b2249
+          - runner: ubuntu-24.04
+            platform: linux-x86_64
+            digest: 0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84
+    env:
+      BUILD_PLATFORM: ${{ matrix.platform }}
+      BLOOD_TOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install verified Blood 0.0.25
+        shell: bash
+        env:
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          uname -sm
+          clang --version
+          mkdir "$RUNNER_TEMP/blood-sdk"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' \
+            -o "$RUNNER_TEMP/blood.tar.gz" \
+            "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-$BUILD_PLATFORM.tar.gz"
+          echo "$DIGEST  $RUNNER_TEMP/blood.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/blood.tar.gz" -C "$RUNNER_TEMP/blood-sdk"
+          echo "$RUNNER_TEMP/blood-sdk" >> "$GITHUB_PATH"
+      - name: Run two native Blood consumers for one hour each
+        shell: bash
+        run: python3 -B soak/run.py --seconds 3600 --expect "$BUILD_PLATFORM" --out out/soak
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: soak-0.4.0-${{ matrix.platform }}
+          path: out/soak/
+          if-no-files-found: error
+          retention-days: 30
