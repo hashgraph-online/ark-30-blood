@@ -2,6 +2,8 @@
 
 **Private native evaluation for BUILD_TARGET.** Use synthetic inputs only. No public distribution, production approval or key custody. The Blood toolchain is early pre-alpha. The example uses its unaudited SHA-256 implementation for a disposable file. All ARK-30 checks use the bundled native Rust verifier.
 
+The native library links [hol-ark30-adaptive 0.4.0](https://crates.io/crates/hol-ark30-adaptive/0.4.0) from crates.io with the `app` feature. The exact package checksum and transitive dependencies are recorded in `ark30/Cargo.lock`.
+
 ## Run the example
 
 Use the matching [Blood 0.0.25 release](https://github.com/anomalyco/blood/releases/tag/v0.0.25) and Clang 16 or newer. Linux kits target glibc. Confirm the ZIP digest through a trusted channel. From the unpacked `ark-30-blood-0.4.0-BUILD_TARGET` folder run these commands.

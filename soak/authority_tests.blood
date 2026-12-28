@@ -55,59 +55,69 @@ priv layer RecordedApproval(move f: UpgradeFixture): ark30.Wallet {
     }
 }
 
+priv fn upgraded_proof(f: UpgradeFixture) needs { ark30.Native }
+    fails { ark30.Error, std.json.Bad, std.Malformed } {
+    let action = wallet_terms()
+    assert f.active != f.genesis
+    let old = try ark30.review_action(f.review, f.before, f.genesis, action, f.now)
+    assert old is .Err(.Rejected)
+    let wrong = try ark30.review_action(f.review, f.checkpoint, f.genesis, action, f.now)
+    assert wrong is .Err(.Rejected)
+    let fallback = action.clone()
+    fallback.profile = .Classical
+    let downgraded = try ark30.review_action(f.review, f.checkpoint, f.active, fallback, f.now)
+    assert downgraded is .Err(.Rejected)
+    provide { RecordedApproval(f.clone()) } {
+        let proof = ark30.review_and_sign(f.review, f.checkpoint, f.active, action)?
+        assert proof == f.proof
+        let doc = std.json.decode<ApprovalPayload>(proof)?
+        let payload = std.enc.hex_decode_vec(doc.payload)?
+        let ok = ark30.verify_proof(proof, f.checkpoint, f.active, action.operation, payload, action.profile, f.now)?
+        assert !ok.committed && ok.next_sequence == "2"
+        assert ok.candidate_checkpoint == f.after
+        let replay = try ark30.verify_proof(proof, f.after, f.active, action.operation, payload, action.profile, f.now)
+        assert replay is .Err(.Rejected)
+    }
+}
+
+priv fn upgraded_receipt(f: UpgradeFixture) needs { ark30.Native }
+    fails { ark30.Error, std.json.Bad } {
+    let action = wallet_terms()
+    let history = std.json.decode<History>(f.evidence)?.transitions
+    let path = std.json.decode<Vec<Transition>>(history)?
+    assert path.len() == 1 && path[0].pin == f.active
+    assert path[0].proof.profile == .Root && path[0].proof.operation == "policy.upgrade"
+
+    let active = try ark30.verify_receipt(f.evidence, f.receipt, f.active, action)
+    assert active is .Err(.Rejected)
+    let omitted = f.evidence.replace(history, "[]")
+    assert omitted != f.evidence
+    let missing = try ark30.verify_receipt(omitted, f.receipt, f.genesis, action)
+    assert missing is .Err(.Rejected)
+    let forged = f.evidence.replace(history, history.replace(f.active, f.genesis))
+    assert forged != f.evidence
+    let different = try ark30.verify_receipt(forged, f.receipt, f.genesis, action)
+    assert different is .Err(.Rejected)
+    let wrong = action.clone()
+    wrong.profile = .Classical
+    let changed = try ark30.verify_receipt(f.evidence, f.receipt, f.genesis, wrong)
+    assert changed is .Err(.Rejected)
+
+    let ok = ark30.verify_receipt(f.evidence, f.receipt, f.genesis, action)?
+    assert ok.policy == "2" && ok.sequence == "2" && ok.profile == .HybridStandard
+    assert ok.kind == "historical" && ok.delivery == "unknown" && ok.effect == action.effect
+}
+
 test "hybrid approval after Root upgrade matches the host proof and committed checkpoint" {
     provide { std.sys.Host, ark30.Native } {
         let f = std.json.decode<UpgradeFixture>(std.sys.Fs.read_text("$KIT/transition.json")?)?
-        let action = wallet_terms()
-        assert f.active != f.genesis
-        let old = try ark30.review_action(f.review, f.before, f.genesis, action, f.now)
-        assert old is .Err(.Rejected)
-        let wrong = try ark30.review_action(f.review, f.checkpoint, f.genesis, action, f.now)
-        assert wrong is .Err(.Rejected)
-        let fallback = action.clone()
-        fallback.profile = .Classical
-        let downgraded = try ark30.review_action(f.review, f.checkpoint, f.active, fallback, f.now)
-        assert downgraded is .Err(.Rejected)
-        provide { RecordedApproval(f.clone()) } {
-            let proof = ark30.review_and_sign(f.review, f.checkpoint, f.active, action)?
-            assert proof == f.proof
-            let doc = std.json.decode<ApprovalPayload>(proof)?
-            let payload = std.enc.hex_decode_vec(doc.payload)?
-            let ok = ark30.verify_proof(proof, f.checkpoint, f.active, action.operation, payload, action.profile, f.now)?
-            assert !ok.committed && ok.next_sequence == "2"
-            assert ok.candidate_checkpoint == f.after
-            let replay = try ark30.verify_proof(proof, f.after, f.active, action.operation, payload, action.profile, f.now)
-            assert replay is .Err(.Rejected)
-        }
+        upgraded_proof(f)?
     }
 }
 
 test "historical verification requires the Root transition and original genesis pin" {
     provide { std.sys.Host, ark30.Native } {
         let f = std.json.decode<UpgradeFixture>(std.sys.Fs.read_text("$KIT/transition.json")?)?
-        let action = wallet_terms()
-        let history = std.json.decode<History>(f.evidence)?.transitions
-        let path = std.json.decode<Vec<Transition>>(history)?
-        assert path.len() == 1 && path[0].pin == f.active
-        assert path[0].proof.profile == .Root && path[0].proof.operation == "policy.upgrade"
-
-        let active = try ark30.verify_receipt(f.evidence, f.receipt, f.active, action)
-        assert active is .Err(.Rejected)
-        let omitted = f.evidence.replace(history, "[]")
-        assert omitted != f.evidence
-        let missing = try ark30.verify_receipt(omitted, f.receipt, f.genesis, action)
-        assert missing is .Err(.Rejected)
-        let forged = f.evidence.replace(history, history.replace(f.active, f.genesis))
-        assert forged != f.evidence
-        let different = try ark30.verify_receipt(forged, f.receipt, f.genesis, action)
-        assert different is .Err(.Rejected)
-        let wrong = action.clone()
-        wrong.profile = .Classical
-        let changed = try ark30.verify_receipt(f.evidence, f.receipt, f.genesis, wrong)
-        assert changed is .Err(.Rejected)
-
-        let ok = ark30.verify_receipt(f.evidence, f.receipt, f.genesis, action)?
-        assert ok.policy == "2" && ok.sequence == "2" && ok.profile == .HybridStandard
-        assert ok.kind == "historical" && ok.delivery == "unknown" && ok.effect == action.effect
+        upgraded_receipt(f)?
     }
 }

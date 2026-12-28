@@ -8,6 +8,7 @@ from pathlib import Path
 import platform
 import shutil
 import subprocess
+import tomllib
 
 from review import members, review_library
 
@@ -36,11 +37,31 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def check_snapshot():
-    manifest = json.loads((ROOT / "native/upstream.json").read_bytes())
-    for path, expected in manifest["files"].items():
-        if digest((ROOT / path).read_bytes()) != expected:
-            raise SystemExit(f"Verifier source mismatch in {path}")
+def check_registry():
+    """Refuse a path override, extra Adaptive features or a changed package pin."""
+    pin = json.loads((ROOT / "native/upstream.json").read_bytes())
+    manifest = tomllib.loads((ROOT / "native/Cargo.toml").read_text())
+    spec = manifest["dependencies"]["ark30_adaptive"]
+    if spec != {"package": pin["name"], "version": "=" + pin["version"],
+                "default-features": False, "features": pin["features"]} or "patch" in manifest:
+        raise SystemExit("Unexpected Adaptive dependency or registry override")
+    packages = tomllib.loads((ROOT / "native/Cargo.lock").read_text())["package"]
+    upstream = [p for p in packages if p["name"] == pin["name"]]
+    if len(upstream) != 1 or any(upstream[0].get(k) != pin[k] for k in ("version", "source", "checksum")):
+        raise SystemExit("Adaptive registry or checksum mismatch")
+    if any(p.get("source") != pin["source"] for p in packages if p["name"] != "ark30-blood"):
+        raise SystemExit("Unexpected non-registry dependency")
+    graph = json.loads(subprocess.check_output([
+        "cargo", "+1.88.0", "metadata", *MANIFEST, "--format-version", "1", "--locked", "--offline",
+    ], cwd=ROOT))
+    resolved = [p for p in graph["packages"] if p["name"] == pin["name"]]
+    if (len(resolved) != 1 or resolved[0]["source"] != pin["source"] or
+            resolved[0]["version"] != pin["version"]):
+        raise SystemExit("Unexpected resolved Adaptive package")
+    node = next(n for n in graph["resolve"]["nodes"] if n["id"] == resolved[0]["id"])
+    if sorted(node["features"]) != pin["features"]:
+        raise SystemExit(f"Unexpected Adaptive features {node['features']}")
+    print(f"Verified {pin['name']} {pin['version']} from crates.io  {pin['checksum']}", flush=True)
 
 
 def main():
@@ -48,7 +69,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="also check Rust and Blood")
     args = parser.parse_args()
     label, target = platform_id()
-    check_snapshot()
+    check_registry()
     rust = subprocess.check_output(["rustc", "+1.88.0", "-vV"], text=True)
     if f"host: {target}" not in rust.splitlines():
         raise SystemExit(f"Expected native rustc for {target}")

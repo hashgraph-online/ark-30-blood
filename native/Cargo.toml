@@ -1,5 +1,4 @@
 [workspace]
-members = ["adaptive", "provider"]
 resolver = "3"
 
 [package]
@@ -15,13 +14,18 @@ name = "ark30_blood_040"
 crate-type = ["staticlib"]
 
 [dependencies]
-ark30_adaptive = { package = "hol-ark30-adaptive", version = "=0.4.0", path = "adaptive", default-features = false }
+ark30_adaptive = { package = "hol-ark30-adaptive", version = "=0.4.0", default-features = false, features = ["app"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 hex = { version = "=0.4.3", features = ["serde"] }
 
-[patch.crates-io]
-hol-ark30-crypto = { path = "provider" }
+[dev-dependencies]
+ark30-crypto = { package = "hol-ark30-crypto", version = "=0.2.0" }
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fast", "zeroize"] }
+
+[[example]]
+name = "authority"
+path = "../soak/reference.rs"
 
 [profile.release]
 codegen-units = 1

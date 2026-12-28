@@ -1,5 +1,5 @@
 //! Optional generator for the public synthetic transition vector.
-//! Build as an example of the original 0.3 application host with feature app.
+//! Built as the native crate's authority example with the same registry pin.
 //! Disposable credentials stay in memory. Only public verification data leaves.
 use ark30_adaptive::{
     Classical, Config, Issuer, PROTOCOL, Profile, Rule, UPGRADE,
