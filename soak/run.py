@@ -17,7 +17,7 @@ sys.path.insert(0, str(HERE.parent))
 from build import LIB, ROOT, digest, platform_id
 from test_install import CONSUMER, reviewed_files
 
-PIN = "f7b73be966535629e0e95452c28b60736fbc66a7"
+PIN = "59ec4a406205db22c91c53029e37a310d7d506f1"
 PROFILES = ("classical", "hybrid-standard", "hybrid-protected", "standard", "protected", "root")
 SECOND = 1_000_000_000
 WORKERS = 2
@@ -88,9 +88,12 @@ def install(app, platform, seconds):
     version = subprocess.check_output(["blood", "--version"], text=True, env=env).strip()
     require(version.split()[:2] == ["blood", "0.0.25"], "Blood 0.0.25 required")
     subdir = f"packages/{platform}"
-    paths = [subdir, "packages/manifest.json", "example", "ark30", "native"]
+    paths = [subdir, "packages/manifest.json", "example", "ark30", "native",
+             "soak/transition.json", "soak/authority_tests.blood"]
     require(not git("diff", "--name-only", PIN, "--", *paths), "source or kit differs from pin")
     files = reviewed_files(platform, ROOT / subdir)
+    files["example/authority_tests.blood"] = (HERE / "authority_tests.blood").read_bytes()
+    files["example/fixtures/transition.json"] = (HERE / "transition.json").read_bytes()
     for name, data in files.items():
         if name.startswith("example/") and name != "example/package.blood":
             target = app / name
@@ -98,7 +101,8 @@ def install(app, platform, seconds):
             if name == "example/main.blood":
                 # Retain the demo's expected terms, supply our own program root.
                 data = data.split(b"pub fn main()", 1)[0]
-            if name in ("example/proof_tests.blood", "example/wallet_tests.blood"):
+            if name in ("example/proof_tests.blood", "example/wallet_tests.blood",
+                        "example/authority_tests.blood"):
                 # Blood excludes *_tests.blood from executables. Share the
                 # exact same fixture definitions with both tests and worker.
                 helpers, tests = data.split(b'\ntest "', 1)
@@ -137,6 +141,8 @@ def install(app, platform, seconds):
         "harness_commit": git("rev-parse", "HEAD"),
         "harness_dirty": bool(git("status", "--porcelain", "--", "soak", ".github/workflows/soak.yml")),
         "library_sha256": digest(files[f"ark30/lib/{LIB}"]),
+        "registry": json.loads((ROOT / "native/upstream.json").read_bytes()),
+        "cargo_lock_sha256": digest(files["ark30/Cargo.lock"]),
         "executable_sha256": digest((app / "worker").read_bytes()),
         "cases_sha256": digest((app / "cases.json").read_bytes()),
         "fixture_sha256": {n: digest(d) for n, d in files.items() if n.startswith("example/fixtures/")},

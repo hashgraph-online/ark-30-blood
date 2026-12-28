@@ -139,6 +139,7 @@ pub fn main() fails { std.sys.IoError, std.json.Bad, std.Malformed, ark30.Error 
         let action = expected(std.sys.Fs.read("$KIT/preview.txt")?)
         let a = std.json.decode<WalletFixture>(std.sys.Fs.read_text("$KIT/dual.json")?)?
         let b = std.json.decode<WalletFixture>(std.sys.Fs.read_text("$KIT/dual-reversed.json")?)?
+        let upgraded = std.json.decode<UpgradeFixture>(std.sys.Fs.read_text("$KIT/transition.json")?)?
         let count: u64 = 0
         let start = std.sys.Clock.now()
         let last = start
@@ -149,6 +150,8 @@ pub fn main() fails { std.sys.IoError, std.json.Bad, std.Malformed, ark30.Error 
             history(evidence, receipt, pin, action)?
             wallet(a, .Ed25519)?
             wallet(b, .Secp256k1)?
+            upgraded_proof(upgraded)?
+            upgraded_receipt(upgraded)?
             count += 1
             let now = std.sys.Clock.now()
             if now - before > slowest { slowest = now - before }

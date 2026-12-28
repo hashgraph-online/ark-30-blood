@@ -51,11 +51,15 @@ def verify(root, run, commit):
     subprocess.run(["git", "diff", "--exit-code", "--quiet", commit, "--", "soak/run.py",
                     "soak/worker.blood", ".github/workflows/soak.yml"], cwd=ROOT, check=True)
     subprocess.run(["git", "diff", "--exit-code", "--quiet", PIN, "--", "packages",
-                    "example", "ark30", "native"], cwd=ROOT, check=True)
+                    "example", "ark30", "native", "soak/transition.json",
+                    "soak/authority_tests.blood"], cwd=ROOT, check=True)
     targets = json.loads((ROOT / "packages/manifest.json").read_bytes())["targets"]
     require(set(targets) == {"linux-x86_64", "linux-arm64", "macos-arm64"}, "missing platform")
     fixtures = {f"example/fixtures/{name}": digest((ROOT / "example/fixtures" / name).read_bytes())
                 for name in FIXTURES}
+    fixtures["example/fixtures/transition.json"] = digest((ROOT / "soak/transition.json").read_bytes())
+    registry = json.loads((ROOT / "native/upstream.json").read_bytes())
+    lock_hash = digest((ROOT / "native/Cargo.lock").read_bytes())
     cases = trials((ROOT / "example/fixtures/openssl-v1.json").read_bytes())
     case_hash = digest(json.dumps(cases, separators=(",", ":")).encode())
     attempts = set()
@@ -73,6 +77,9 @@ def verify(root, run, commit):
                 report["harness_dirty"] is False, "wrong revision")
         require(report["negative_control"] == "assertion_failed in example.proofs", "missing negative control")
         require(report["blood"].split()[:2] == ["blood", "0.0.25"], "wrong toolchain")
+        require(report["registry"] == registry and report["cargo_lock_sha256"] == lock_hash and
+                digest((ROOT / "packages" / label / "Cargo.lock").read_bytes()) == lock_hash,
+                "wrong registry release or lock")
         require(report["fixture_sha256"] == fixtures and report["cases_sha256"] == case_hash,
                 "wrong test vectors")
         require(report["library_sha256"] == target["library_sha256"] ==
@@ -86,8 +93,8 @@ def verify(root, run, commit):
         print(f"{label}  {cycles:,} cycles  {max(r['peak_rss_kib'] for r in workers):,} KiB peak sampled RSS")
     require(len(attempts) == 1 and next(iter(attempts)).isdigit(), "mixed or missing run attempts")
     # Fixed number of public API calls in each completed iteration of worker.blood.
-    print(f"{total:,} complete cycles  {total * 93:,} calls  {total * 19:,} expected successes  "
-          f"{total * 74:,} expected errors")
+    print(f"{total:,} complete cycles  {total * 104:,} calls  {total * 22:,} expected successes  "
+          f"{total * 82:,} expected errors")
     return total
 
 

@@ -9,19 +9,19 @@ Use [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25), a n
 **macOS ARM64**
 
 ```sh
-blood pkg add github:hashgraph-online/ark-30-blood@f7b73be966535629e0e95452c28b60736fbc66a7 --path packages/macos-arm64 --name ark30 --allow-ffi
+blood pkg add github:hashgraph-online/ark-30-blood@59ec4a406205db22c91c53029e37a310d7d506f1 --path packages/macos-arm64 --name ark30 --allow-ffi
 ```
 
 **Linux ARM64**
 
 ```sh
-blood pkg add github:hashgraph-online/ark-30-blood@f7b73be966535629e0e95452c28b60736fbc66a7 --path packages/linux-arm64 --name ark30 --allow-ffi
+blood pkg add github:hashgraph-online/ark-30-blood@59ec4a406205db22c91c53029e37a310d7d506f1 --path packages/linux-arm64 --name ark30 --allow-ffi
 ```
 
 **Linux x86-64**
 
 ```sh
-blood pkg add github:hashgraph-online/ark-30-blood@f7b73be966535629e0e95452c28b60736fbc66a7 --path packages/linux-x86_64 --name ark30 --allow-ffi
+blood pkg add github:hashgraph-online/ark-30-blood@59ec4a406205db22c91c53029e37a310d7d506f1 --path packages/linux-x86_64 --name ark30 --allow-ffi
 ```
 
 The package folders contain the reviewed native static libraries. No Cargo build is required to use them. Choose the correct architecture when creating the lock. The Linux kits target glibc. See the [review and build evidence](REVIEW.md) and [SHA-256 manifest](packages/manifest.json).
@@ -49,7 +49,7 @@ The [example](example/main.blood) checks a file against a historical approval fo
 
 ## Build from a clean clone
 
-The source tree contains the verifier snapshot and all synthetic fixtures. A source build produces a local static library in `ark30/lib` and leaves the reviewed copies in `packages/` alone. Use Python 3.11+, Git, Rust 1.88.0, Clang and the pinned Blood release. Run from the repository root.
+The bridge uses the published [hol-ark30-adaptive 0.4.0](https://crates.io/crates/hol-ark30-adaptive/0.4.0) crate. The synthetic fixtures live in this repository. A source build produces a local static library in `ark30/lib` and leaves the reviewed copies in `packages/` alone. Use Python 3.11+, Git, Rust 1.88.0, Clang and the pinned Blood release. Run from the repository root.
 
 ```sh
 rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
@@ -58,7 +58,7 @@ python3 -B package.py
 python3 -B test_install.py --reviewed
 ```
 
-The packaging command runs offline after toolchain setup and Cargo fetch. It checks the Rust source snapshot and target, runs Rust and Blood suites, installs into an independent consumer from a temporary local Git repository and tests the extracted kit. The result is a ZIP and checksum under `out/`. Use `--out another-folder` to retain a previous build. For development, `python3 -B build.py --check` builds the archive and runs the workspace checks.
+The packaging command runs offline after toolchain setup and Cargo fetch. It checks the registry source, package checksum, exact version, selected features and target, runs Rust and Blood suites, installs into an independent consumer from a temporary local Git repository and tests the extracted kit. The result is a ZIP and checksum under `out/`. Use `--out another-folder` to retain a previous build. For development, `python3 -B build.py --check` builds the archive and runs the workspace checks.
 
 ## Authority and post-quantum validation
 
@@ -74,4 +74,4 @@ Dep { name: "ark30", source: .Path { path: "../ark30" }, caps: [], allow_ffi: tr
 
 The library links one native entry point. Blood's empty host capability list does not sandbox native code. The application must authenticate the receipt, pins, current checkpoint, expected terms and clock independently. Only the authority can commit, reject replay or report delivery. No private keys cross the verifier boundary. All use remains subject to the [rights notice](LICENSE). Upstream describes Blood as pre-alpha. Its unaudited SHA-256 implementation appears only in the synthetic example.
 
-The [pinned Rust sources](native/upstream.json) were selected from the Adaptive 0.4.0 RC2 verifier. They include the public verification parts of the 0.3.0 compatibility code and the native form of the portable request handlers. The native Cargo lock retains the portable dependencies. Fresh builds use the checked-in verification code and need no access to other private repositories. A change to the snapshot requires an explicit source and compatibility review.
+The [Cargo manifest](native/Cargo.toml) requires `hol-ark30-adaptive =0.4.0` from crates.io. Default features are off. Only `app` is enabled. The [registry pin](native/upstream.json) records the release checksum, and the [Cargo lock](native/Cargo.lock) pins the full dependency graph, including the upstream crypto provider. No local verifier, Cargo patch or separate ARK-30 checkout is needed. Use the exact Blood revision above to install the matching native library.
