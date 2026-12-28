@@ -1,0 +1,108 @@
+namespace ark30
+
+@derive(Copy, Eq, Show, std.Json)
+pub enum Algorithm {
+    @std.Json(rename: "ed25519") Ed25519
+    @std.Json(rename: "ecdsa-secp256k1") Secp256k1
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields: true)
+pub struct Slot {
+    pub algorithm: Algorithm
+    pub key_id: str
+    pub attached: bool
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields: true)
+pub struct ReviewedAction {
+    pub tenant: str
+    pub approver: str
+    pub request: str
+    pub operation: str
+    pub resource: str
+    pub effect: str
+    pub revision: str
+    pub profile: Profile
+    pub fields: Map<str, str>
+    pub schema_version: u32
+    pub schema_digest: str
+    pub definition: ActionSpec
+    pub identity: str
+    pub domain: str
+    pub network: str
+    pub pin: str
+    pub policy: str
+    pub sequence: str
+    pub expires_at: str
+    pub issued_at: str
+    pub message_digest: str
+    pub slots: Vec<Slot>
+}
+
+/// The application provides trusted Unix seconds, explicit consent and an
+/// external signer bound to the slot fingerprint. No secret keys cross the ABI.
+pub service Wallet {
+    fn now() -> u64 fails { Error }
+    fn confirm(display: ReviewedAction) -> bool fails { Error }
+    fn sign(slot: Slot, message: [u8]) -> Vec<u8> fails { Error }
+}
+
+@derive(std.Json)
+priv struct Attachment { algorithm: Algorithm, signature: str }
+
+@derive(std.Json)
+priv struct WalletRequest {
+    pin: str
+    now: str
+    expected: ExpectedAction
+    signatures: Vec<Attachment>
+}
+
+@derive(std.Json)
+priv struct Plan { display: ReviewedAction, message: str }
+
+@derive(std.Json)
+priv struct Completed { proof: str }
+
+priv fn request(pin: str, expected: ExpectedAction, now: u64) -> WalletRequest {
+    WalletRequest { pin: pin.clone(), now: "$now", expected: expected.clone(), signatures: [] }
+}
+
+/// Inspect verified terms without prompting or requesting any signatures.
+pub fn review_action(
+    review: [u8], checkpoint: [u8], pin: str, expected: ExpectedAction, now: u64,
+) -> ReviewedAction needs { Native } fails { Error } {
+    let meta = request(pin, expected, now)
+    let plan = call<Plan>(2, std.json.encode(meta), review, checkpoint)?
+    plan.display
+}
+
+/// Keep the review inside one synchronous consent flow. A display supplied by
+/// the caller can never stand in for fresh confirmation. Return an opaque proof
+/// for submission to the authority, with no local acceptance or delivery.
+pub fn review_and_sign(
+    review: [u8], checkpoint: [u8], pin: str, expected: ExpectedAction,
+) -> str needs { Native, Wallet } fails { Error } {
+    let meta = request(pin, expected, Wallet.now()?)
+    let plan = call<Plan>(2, std.json.encode(meta), review, checkpoint)?
+    if !Wallet.confirm(plan.display)? { fail .Refused }
+    for slot in plan.display.slots {
+        if slot.attached { continue }
+        // Recheck time and prior signatures before exposing the message again.
+        meta.now = "${Wallet.now()?}"
+        let current = call<Plan>(2, std.json.encode(meta), review, checkpoint)?
+        if current.message != plan.message { fail .Rejected }
+        let message = std.enc.hex_decode_vec(current.message) catch { _ => fail .Unavailable }
+        let signature = Wallet.sign(slot, message)?
+        if signature.len() != 64 { fail .SignerFailed }
+        meta.signatures.push(Attachment {
+            algorithm: slot.algorithm
+            signature: std.enc.hex_str(signature)
+        })
+    }
+    meta.now = "${Wallet.now()?}"
+    let result = call<Completed>(3, std.json.encode(meta), review, checkpoint)?
+    result.proof
+}

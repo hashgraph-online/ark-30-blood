@@ -1,0 +1,31 @@
+{
+  "package": "ark30",
+  "version": "0.4.0",
+  "source_commit": "9db808371614b9dcc5e2ec3a51222e701f74b09d",
+  "workflow_run": "https://github.com/hashgraph-online/ark-30-blood/actions/runs/52360920417",
+  "blood": "0.0.25",
+  "rust": "1.88.0",
+  "targets": {
+    "linux-arm64": {
+      "job": 161952378742,
+      "artifact": 18077357234,
+      "zip_sha256": "cb40ccd8936ff7d7f151417ae0a40458bd5bc7bb4850bb254bf35e6a5ce600da",
+      "library_sha256": "99a58d839fd25269f371ad38971a70b62c3593ae5dc5f2d90e570ae70eeabaca",
+      "objects": 391
+    },
+    "linux-x86_64": {
+      "job": 161952379081,
+      "artifact": 18077212593,
+      "zip_sha256": "27ddccacfd803b59d0508cc24499bd844174eae3a9918fb731d81d612e15c250",
+      "library_sha256": "ce64406022fc6f60d448397c3ba5a8fbaa4372543c268dcf726ee44621b39921",
+      "objects": 293
+    },
+    "macos-arm64": {
+      "job": 161952379252,
+      "artifact": 18078750129,
+      "zip_sha256": "0d03f77ff86bd18312f9ef75edd45ba61c5ec38822da059b849cd53e5a87f46d",
+      "library_sha256": "5df26f7bc9b05f18649255142148d183e69cf33afa0a299c3d711caec04ebc7a",
+      "objects": 359
+    }
+  }
+}

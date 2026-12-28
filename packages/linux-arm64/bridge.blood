@@ -1,0 +1,44 @@
+namespace ark30
+
+pub const MAX_DOCUMENT: u64 = 262144
+pub const MAX_EVIDENCE: u64 = 8388608
+pub const MAX_PAYLOAD: u64 = 16384
+
+@derive(Copy, Eq, Show)
+pub enum Error { Rejected, TooLarge, Unavailable, Refused, SignerFailed }
+
+/// Provide this service at the application root. All pointers are call-scoped.
+pub extern service Native {
+    fn run(
+        mode: u32,
+        meta_len: std.ffi.CSize,
+        data_len: std.ffi.CSize,
+        input: [u8],
+        mut output: [u8],
+    ) -> i32 = "ark30_blood_040"
+}
+
+// Only the trusted request metadata and the returned Rust value go through
+// Blood's JSON codec. Preserve both input documents byte for byte.
+priv fn call<T: std.Json>(
+    mode: u32, meta: str, data: [u8], trusted: [u8],
+) -> T needs { Native } fails { Error } {
+    let limit = if mode == 4 { MAX_EVIDENCE } else { MAX_DOCUMENT }
+    if meta.len() > MAX_DOCUMENT || data.len > limit || trusted.len > MAX_DOCUMENT {
+        fail .TooLarge
+    }
+    let input = std.bytes.Bytes.with_capacity(meta.len() + data.len + trusted.len)
+    input.push_str(meta)
+    input.push_bytes(data)
+    input.push_bytes(trusted)
+    // A proof or checkpoint may be quoted inside the response object.
+    let output = Vec.filled<u8>(2 * MAX_DOCUMENT + 1024, 0)
+    let size = Native.run(
+        mode, std.ffi.CSize.from_u64(meta.len()), std.ffi.CSize.from_u64(data.len),
+        input, mut output,
+    )
+    if size == -1 { fail .Rejected }
+    if size <= 0 || size.to_u64() > output.len() { fail .Unavailable }
+    let text = std.text.from_utf8_slice(output[0..size.to_u64()]) catch { _ => fail .Unavailable }
+    std.json.decode<T>(text) catch { _ => fail .Unavailable }
+}
