@@ -9,6 +9,8 @@ import platform
 import shutil
 import subprocess
 
+from review import members, review_library
+
 ROOT = Path(__file__).resolve().parent
 LIB = "libark30_blood_040.a"
 MANIFEST = ["--manifest-path", "native/Cargo.toml"]
@@ -67,8 +69,16 @@ def main():
     run(*cargo, "build", *options)
     source = ROOT / "native/target" / target / "release" / LIB
     data = source.read_bytes()
-    if not data.startswith(b"!<arch>\n") or any(os.fsencode(path) in data for path in (Path.home(), ROOT)):
-        raise SystemExit("Invalid archive or local paths remain in the archive")
+    home = os.fsencode(Path.home())
+    prebuilt = set()
+    if label == "macos-arm64" and home in data:
+        libdir = subprocess.check_output(
+            ["rustc", "+1.88.0", "--target", target, "--print", "target-libdir"], text=True
+        ).strip()
+        for rlib in Path(libdir).glob("libcompiler_builtins-*.rlib"):
+            prebuilt.update(hashlib.sha256(obj).digest() for obj in members(rlib.read_bytes()))
+    count = review_library(data, label, home, os.fsencode(ROOT), prebuilt)
+    print(f"Verified {count} native objects for {label}", flush=True)
     folder = ROOT / "ark30/lib"
     folder.mkdir(exist_ok=True)
     shutil.copyfile(source, folder / LIB)

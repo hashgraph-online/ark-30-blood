@@ -22,9 +22,11 @@ FILES = (
 )
 
 
-def contents():
-    files = {name: (ROOT / name).read_bytes() for name in FILES}
-    files["README.md"] = (ROOT / "KIT.md").read_text().replace("BUILD_TARGET", LABEL).encode()
+def contents(label=LABEL, library=None):
+    native = f"ark30/lib/{LIB}"
+    files = {name: (ROOT / name).read_bytes() for name in FILES if name != native}
+    files[native] = (ROOT / native).read_bytes() if library is None else library
+    files["README.md"] = (ROOT / "KIT.md").read_text().replace("BUILD_TARGET", label).encode()
     files["ark30/Cargo.lock"] = (ROOT / "native/Cargo.lock").read_bytes()
     for notice in ("LICENSE", "LICENSE-APACHE", "NOTICE"):
         files[f"ark30/{notice}"] = (ROOT / notice).read_bytes()
@@ -45,6 +47,7 @@ def main():
     version = subprocess.check_output(["blood", "--version"], text=True)
     if version.split()[:2] != ["blood", "0.0.25"]:
         parser.error("use the Blood 0.0.25 toolchain")
+    subprocess.run([sys.executable, "-B", "-m", "unittest", "test_review"], cwd=ROOT, check=True)
     subprocess.run([sys.executable, "-B", ROOT / "build.py", "--check"], check=True)
     subprocess.run([sys.executable, "-B", ROOT / "test_install.py"], check=True)
     with TemporaryDirectory(prefix="ark-30-blood-") as folder:
