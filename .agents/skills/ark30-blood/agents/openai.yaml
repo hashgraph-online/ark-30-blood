@@ -1,0 +1,4 @@
+interface:
+  display_name: "ARK-30 for Blood"
+  short_description: "Add read-only ARK-30 checks to a Blood app"
+  default_prompt: "Use $ark30-blood to verify this Blood project’s ARK-30 installation and add a read-only proof check with a replay test."

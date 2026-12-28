@@ -1,0 +1,62 @@
+namespace demo
+
+test "the model only supplies an ID and never sees the document or another request" {
+    provide { std.sys.Host, ark30.Native } {
+        let f = load()?
+        provide { DemoStore(f.clone(), "req-814") } {
+            assert ark30agent.lookup_receipt("req-814") == ark30agent.report(.Historical)
+            assert ark30agent.lookup_receipt("") == ark30agent.report(.Rejected)
+            assert ark30agent.lookup_receipt("other") == ark30agent.report(.Rejected)
+        }
+        // Even a host returning a mismatched row cannot report success.
+        provide { DemoStore(f.clone(), "other") } {
+            assert ark30agent.lookup_receipt("other") == ark30agent.report(.Rejected)
+        }
+    }
+}
+
+test "a signed proof is only a candidate and fails against later state or a weaker profile" {
+    provide { std.sys.Host, ark30.Native } {
+        let f = load()?
+        let a = expected()
+        let bytes = payload()?
+        assert ark30agent.proof(f.proof, f.checkpoint, f.active, a.operation, bytes, a.profile, f.now) == .ProofCandidate
+        assert ark30agent.proof(f.proof, f.after, f.active, a.operation, bytes, a.profile, f.now) == .Rejected
+        assert ark30agent.proof(f.proof, f.checkpoint, f.active, a.operation, bytes, .Classical, f.now) == .Rejected
+        assert ark30agent.proof(f.proof, f.checkpoint, f.active, a.operation, bytes, a.profile, f.now + 60) == .Rejected
+        assert ark30agent.proof(f.proof, f.checkpoint, f.active, a.operation, "other", a.profile, f.now) == .Rejected
+        let huge = Vec.filled<u8>(ark30.MAX_PAYLOAD + 1, 0)
+        assert ark30agent.proof(f.proof, f.checkpoint, f.active, a.operation, huge, a.profile, f.now) == .TooLarge
+    }
+}
+
+test "history and review require separate pins and exact trusted terms" {
+    provide { std.sys.Host, ark30.Native } {
+        let f = load()?
+        let a = expected()
+        assert ark30agent.receipt(f.evidence, f.receipt, f.genesis, a) == .Historical
+        assert ark30agent.receipt(f.evidence, f.receipt, f.active, a) == .Rejected
+        assert ark30agent.review(f.review, f.checkpoint, f.active, a, f.now) == .AwaitingConsent
+        assert ark30agent.review(f.review, f.checkpoint, f.genesis, a, f.now) == .Rejected
+        a.approver = "other"
+        assert ark30agent.receipt(f.evidence, f.receipt, f.genesis, a) == .Rejected
+        assert ark30agent.review(f.review, f.checkpoint, f.active, a, f.now) == .Rejected
+    }
+}
+
+test "only fixed status codes can reach the model" {
+    assert ark30agent.failure(.Rejected) == .Rejected
+    assert ark30agent.failure(.TooLarge) == .TooLarge
+    assert ark30agent.failure(.Unavailable) == .Unavailable
+    assert ark30agent.failure(.Refused) == .Refused
+    assert ark30agent.failure(.SignerFailed) == .SignerFailed
+    let values: Vec<ark30agent.Status> = [
+        .Historical, .ProofCandidate, .AwaitingConsent, .Rejected, .TooLarge, .Unavailable, .Refused, .SignerFailed
+    ]
+    let codes = ["historical", "proof-candidate", "awaiting-consent", "rejected", "too-large", "unavailable", "refused", "signer-failed"]
+    for i in 0..values.len() {
+        let code = codes[i]
+        let expected_text = "{\"status\":\"$code\",\"canExecute\":false,\"committed\":false,\"delivery\":\"unknown\"}"
+        assert ark30agent.report(values[i]) == expected_text
+    }
+}

@@ -1,0 +1,97 @@
+namespace demo
+
+// Synthetic exchange only. For a real tool, look up the trusted record, time,
+// receipt and current state independently of the model and submitted document.
+@derive(std.Json)
+priv struct Fixture {
+    genesis: str
+    active: str
+    now: u64
+    @std.Json(raw) checkpoint: str
+    @std.Json(raw) after: str
+    @std.Json(raw) review: str
+    proof: str
+    @std.Json(raw) receipt: str
+    @std.Json(raw) evidence: str
+}
+
+priv fn load() -> Fixture needs { std.sys.Fs } fails { std.sys.IoError, std.json.Bad, std.Malformed } {
+    std.json.decode<Fixture>(std.sys.Fs.read_text("demo/fixtures/transition.json")?)?
+}
+
+priv fn expected() -> ark30.ExpectedAction {
+    let fields = Map.new<str, str>()
+    fields.insert("project", "docs")
+    fields.insert("environment", "preview")
+    fields.insert("requestedBy", "agent-7")
+    fields.insert("artifact", "abababababababababababababababababababababababababababababababab")
+    ark30.ExpectedAction {
+        tenant: "sandbox"
+        approver: "maintainer"
+        request: "req-814"
+        operation: "preview.queue"
+        schema_version: 1
+        resource: "814"
+        revision: "1"
+        effect: "job-814"
+        profile: .HybridStandard
+        fields
+    }
+}
+
+// The original review was recorded by the trusted fixture issuer. Never use
+// the incoming proof to derive the bytes against which it will be checked.
+priv fn payload() -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    std.enc.hex_decode_vec(std.sys.Fs.read_text("demo/fixtures/expected-payload.hex")?.trim())?
+}
+
+priv fn bytes(text: str) -> Vec<u8> {
+    let out = Vec.new<u8>()
+    out.push_str(text)
+    out
+}
+
+// Simulate a session authorized for a single record. A deployed host looks
+// up its own caller and tenant before reading a row, independent of the ID.
+priv layer DemoStore(move f: Fixture, move allowed: str): ark30agent.Receipts {
+    fn authorized(request_id: str) -> ark30agent.ReceiptRecord fails { ark30.Error } {
+        if request_id != allowed { fail .Rejected }
+        ark30agent.ReceiptRecord {
+            evidence: bytes(f.evidence)
+            trusted_receipt: bytes(f.receipt)
+            genesis_pin: f.genesis.clone()
+            expected: expected()
+        }
+    }
+}
+
+@derive(std.Json)
+priv struct Example {
+    @std.Json(raw) history: str
+    @std.Json(raw) proof: str
+    @std.Json(raw) review: str
+    @std.Json(raw) changed: str
+}
+
+pub fn main() fails { std.sys.IoError, std.json.Bad, std.Malformed } {
+    provide { std.sys.Host, ark30.Native } {
+        let f = load()?
+        let action = expected()
+        let history = provide { DemoStore(f.clone(), "req-814") } {
+            ark30agent.lookup_receipt("req-814")
+        }
+        let proof = ark30agent.proof(f.proof, f.checkpoint, f.active, action.operation, payload()?, action.profile, f.now)
+        let review = ark30agent.review(f.review, f.checkpoint, f.active, action, f.now)
+        action.revision = "2"
+        let changed = ark30agent.receipt(f.evidence, f.receipt, f.genesis, action)
+        assert history == ark30agent.report(.Historical) && proof == .ProofCandidate
+        assert review == .AwaitingConsent && changed == .Rejected
+        let text = std.json.encode(Example {
+            history
+            proof: ark30agent.report(proof)
+            review: ark30agent.report(review)
+            changed: ark30agent.report(changed)
+        })
+        std.sys.Stdio.write_out("$text\n")?
+    }
+}

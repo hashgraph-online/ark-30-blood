@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ARK-30 observation",
+  "description": "Read-only model output. The host alone controls action approval and execution.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "canExecute",
+    "committed",
+    "delivery"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "historical",
+        "proof-candidate",
+        "awaiting-consent",
+        "rejected",
+        "too-large",
+        "unavailable",
+        "refused",
+        "signer-failed"
+      ]
+    },
+    "canExecute": {
+      "const": false
+    },
+    "committed": {
+      "const": false
+    },
+    "delivery": {
+      "const": "unknown"
+    }
+  }
+}

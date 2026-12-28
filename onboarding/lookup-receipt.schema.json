@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ark30_lookup_receipt",
+  "description": "Check a prior decision that this session is allowed to view. Never executes an action.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "requestId"
+  ],
+  "properties": {
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Application request ID. The host checks access in the current session."
+    }
+  }
+}

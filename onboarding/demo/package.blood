@@ -1,0 +1,8 @@
+Package {
+    name: "demo"
+    entry: "demo.main"
+    caps: [.Fs, .Stdio]
+    deps: [
+        Dep { name: "ark30", source: .Path { path: "../ark30" }, caps: [], allow_ffi: true }
+    ]
+}

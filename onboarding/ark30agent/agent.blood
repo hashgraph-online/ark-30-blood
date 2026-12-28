@@ -1,0 +1,96 @@
+namespace ark30agent
+
+/// Closed vocabulary for a model or UI. No result authorizes an effect.
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "kebab-case")
+pub enum Status {
+    Historical, ProofCandidate, AwaitingConsent,
+    Rejected, TooLarge, Unavailable, Refused, SignerFailed
+}
+
+/// Keep distinctions between invalid input, infrastructure and wallet failures.
+pub fn failure(error: ark30.Error) -> Status {
+    match error {
+        .Rejected => .Rejected
+        .TooLarge => .TooLarge
+        .Unavailable => .Unavailable
+        .Refused => .Refused
+        .SignerFailed => .SignerFailed
+    }
+}
+
+/// Only evidence may come from the request. The host authenticates the receipt,
+/// pins genesis independently, and looks up the entire expected action.
+pub fn receipt(
+    evidence: [u8], trusted_receipt: [u8], genesis_pin: str, expected: ark30.ExpectedAction,
+) -> Status needs { ark30.Native } {
+    let ok = ark30.verify_receipt(evidence, trusted_receipt, genesis_pin, expected) catch {
+        err => return failure(err)
+    }
+    if ok.kind != "historical" || ok.delivery != "unknown" { return .Unavailable }
+    .Historical
+}
+
+/// A read-only check. The application supplies everything after the proof.
+/// The authority has to verify against current state inside its own transaction.
+pub fn proof(
+    signed: [u8], checkpoint: [u8], active_pin: str,
+    operation: str, payload: [u8], profile: ark30.Profile, now: u64,
+) -> Status needs { ark30.Native } {
+    let ok = ark30.verify_proof(signed, checkpoint, active_pin, operation, payload, profile, now) catch {
+        err => return failure(err)
+    }
+    if ok.committed || ok.profile != profile { return .Unavailable }
+    .ProofCandidate
+}
+
+/// This path has no Wallet service. Route the original bytes to a trusted UI
+/// for full review and fresh consent before requesting any signature.
+pub fn review(
+    prepared: [u8], checkpoint: [u8], active_pin: str, expected: ark30.ExpectedAction, now: u64,
+) -> Status needs { ark30.Native } {
+    let display = ark30.review_action(prepared, checkpoint, active_pin, expected, now) catch {
+        err => return failure(err)
+    }
+    if display.pin != active_pin || display.profile != expected.profile { return .Unavailable }
+    .AwaitingConsent
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Report {
+    status: Status
+    can_execute: bool
+    committed: bool
+    delivery: str
+}
+
+/// Only send this projection to an agent. It carries no documents, display
+/// fields, signatures, raw errors, identifiers or candidate state.
+pub fn report(status: Status) -> str {
+    std.json.encode(Report { status, can_execute: false, committed: false, delivery: "unknown" })
+}
+
+/// Supplied by the host only. Authenticate the signed receipt independently
+/// of the untrusted evidence and use the original genesis pin for history.
+pub struct ReceiptRecord {
+    pub evidence: Vec<u8>
+    pub trusted_receipt: Vec<u8>
+    pub genesis_pin: str
+    pub expected: ark30.ExpectedAction
+}
+
+/// Bind this service to the authenticated caller and tenant. Deny access
+/// before returning a record. Use Rejected for both missing and denied IDs.
+pub service Receipts {
+    fn authorized(request_id: str) -> ReceiptRecord fails { ark30.Error }
+}
+
+/// The only model-supplied value is a request ID. The service decides whether
+/// the caller can see its status. An ID alone never confers access.
+pub fn lookup_receipt(request_id: str) -> str needs { Receipts, ark30.Native } {
+    if request_id == "" { return report(.Rejected) }
+    let row = Receipts.authorized(request_id) catch { err => return report(failure(err)) }
+    if row.expected.request != request_id { return report(.Rejected) }
+    report(receipt(row.evidence, row.trusted_receipt, row.genesis_pin, row.expected))
+}
