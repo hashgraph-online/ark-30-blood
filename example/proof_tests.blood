@@ -1,0 +1,47 @@
+namespace example
+
+// The OpenSSL vectors are frozen synthetic fixtures. Read each nested document
+// as raw text so verification exercises the original JSON decoder.
+@derive(std.Json)
+priv struct Vector {
+    profile: ark30.Profile
+    @std.Json(raw) before: str
+    @std.Json(raw) proof: str
+    @std.Json(raw) after: str
+}
+
+@derive(std.Json)
+priv struct Timing {
+    anchor_id: str
+    issued_at: u64
+    expires_at: u64
+}
+
+test "all six profiles match the reference checkpoint and reject replay, expiry and other terms" {
+    provide { std.sys.Host, ark30.Native } {
+        let input = std.sys.Fs.read_text("$KIT/openssl-v1.json")?
+        let cases = std.json.decode<Vec<Vector>>(input)?
+        let profiles: Vec<ark30.Profile> = [.Classical, .HybridStandard, .HybridProtected, .Standard, .Protected, .Root]
+        assert cases.len() == profiles.len()
+        let op = "fixture.approve"
+        let payload = "portable approval 1042"
+        for i in 0..cases.len() {
+            let row = cases[i]
+            assert row.profile == profiles[i]
+            // Fixture-only. An application supplies its own trusted pin and time.
+            let t = std.json.decode<Timing>(row.proof)?
+            let ok = ark30.verify_proof(row.proof, row.before, t.anchor_id, op, payload, row.profile, t.issued_at)?
+            assert !ok.committed
+            assert ok.next_sequence == "1"
+            assert std.json.decode<std.json.Value>(ok.candidate_checkpoint)? == std.json.decode<std.json.Value>(row.after)?
+            let replay = try ark30.verify_proof(row.proof, ok.candidate_checkpoint, t.anchor_id, op, payload, row.profile, t.issued_at)
+            assert replay is .Err(.Rejected)
+            let expired = try ark30.verify_proof(row.proof, row.before, t.anchor_id, op, payload, row.profile, t.expires_at)
+            assert expired is .Err(.Rejected)
+            let changed = try ark30.verify_proof(row.proof, row.before, t.anchor_id, op, "changed", row.profile, t.issued_at)
+            assert changed is .Err(.Rejected)
+            let wrong = try ark30.verify_proof(row.proof, row.before, t.anchor_id, op, payload, profiles[(i + 1) % 6], t.issued_at)
+            assert wrong is .Err(.Rejected)
+        }
+    }
+}

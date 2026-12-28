@@ -1,0 +1,24 @@
+{
+  "version": "0.4.0",
+  "rc2_input_manifest_sha256": "d2a5f846098adb01a0d450c09b9886ad4499d862ff23e5e4ed2deeeb205f6658",
+  "portable_bridge_sha256": "887dc16b20ac2c1967f041bb750556e13068f8d7479b2733dac12d79a4f2f456",
+  "files": {
+    "native/adaptive/src/accounts.rs": "b892bfcc41d5695567ec6a5e7a80cc48567b210ac906215124e3f8aec1a1318f",
+    "native/adaptive/src/adaptive.rs": "872c4ad970b5365a62e1722d347a08e5988d2f4fdae704915690e629f139be1a",
+    "native/adaptive/src/app/action.rs": "356d90511f062edf9dfdc79af7dfab02fb270bac83c3b6e82017a32357ffdebd",
+    "native/adaptive/src/app/evidence.rs": "cfd1c9368dcbcc16200b5ba8395ecde650dded7227bab03902b3f4830ceb4591",
+    "native/adaptive/src/app.rs": "b37cab9195713e7946068fe6b054349f9bd7693c1f9e84668cc1ec0bc575fdc8",
+    "native/adaptive/src/checked.rs": "1eaac15206d5b712a3f685c730975d13a15ecb3aa92aac77796bcb17b24f915b",
+    "native/adaptive/src/classical.rs": "a2322238e5cdfc7d0d307dc3657b33ea792e89bea59fed0ad4277988a0aec8d4",
+    "native/adaptive/src/codec.rs": "2e170c02a64fbf200f85c03549ff573794ca4b19327bf38258e06b90e6e73664",
+    "native/adaptive/src/errors.rs": "44e1fdfd392fb222ccddfa40b052edb81c067aea06d6ea5abeedb259393743d2",
+    "native/adaptive/src/host/terms.rs": "7d219256af40ab0f3d9821d04353b6da83dbddd5bbabc1d1b3dd93d43ce8354f",
+    "native/adaptive/src/host.rs": "c0def02b0546e6f4d8876cb58c949384409acabf97ca1e9c45ea3af0d8b97c3e",
+    "native/adaptive/src/lib.rs": "4e2a4c56e21594e65c215087962a9a5c8bae49a838ebe9fcc80b9738d68bbbc5",
+    "native/adaptive/src/policy.rs": "4c96e694d81d218f07c229e3236214f169d90adcb30579f9535bbf523fbcc9c8",
+    "native/adaptive/src/signing.rs": "956e9476ad36d7f243700b0c64143abe70c9ce57e3934fb5a14ca989f69f4ff9",
+    "native/provider/src/lib.rs": "8e24db2e66a16f637164c35d8a8846178cd81439fc95e07e24cdd3c760ea3c85",
+    "native/provider/src/public.rs": "26b56182bb87383bb0d47288bdc33ce4bec4f0159737fac6de4d329504b6c6f5",
+    "native/src/handlers.rs": "91fe1092eeccb54cabd03f30c4410c0b3eb609b37e48b10cb421766c3b770337"
+  }
+}

@@ -1,0 +1,9 @@
+Package {
+    name: "example"
+    entry: "example.main"
+    caps: [.Fs, .Stdio]
+    test_caps: [.Clock]
+    deps: [
+        Dep { name: "ark30", source: .Path { path: "../ark30" }, caps: [], allow_ffi: true }
+    ]
+}

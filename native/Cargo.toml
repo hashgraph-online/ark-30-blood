@@ -1,0 +1,31 @@
+[workspace]
+members = ["adaptive", "provider"]
+resolver = "3"
+
+[package]
+name = "ark30-blood"
+version = "0.4.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+license-file = "../LICENSE"
+
+[lib]
+name = "ark30_blood_040"
+crate-type = ["staticlib"]
+
+[dependencies]
+ark30_adaptive = { package = "hol-ark30-adaptive", version = "=0.4.0", path = "adaptive", default-features = false }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+hex = { version = "=0.4.3", features = ["serde"] }
+
+[patch.crates-io]
+hol-ark30-crypto = { path = "provider" }
+
+[profile.release]
+codegen-units = 1
+lto = true
+overflow-checks = true
+strip = "debuginfo"
+panic = "unwind"

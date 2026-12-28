@@ -1,0 +1,41 @@
+namespace example
+
+// The RC2 kit keeps synthetic inputs together for this example only.
+// Real applications must authenticate the receipt, pin and terms separately.
+priv const KIT: str = "example/fixtures"
+
+priv fn expected(file: [u8]) -> ark30.ExpectedAction {
+    let fields = Map.new<str, str>()
+    fields.insert("project", "docs")
+    fields.insert("environment", "preview")
+    fields.insert("requestedBy", "agent-7")
+    // Synthetic demo only. Blood's std.crypto is pre-alpha.
+    fields.insert("artifact", std.enc.hex_str(std.crypto.sha256(file)))
+    ark30.ExpectedAction {
+        tenant: "sandbox"
+        approver: "maintainer"
+        request: "req-814"
+        operation: "preview.queue"
+        schema_version: 1
+        resource: "814"
+        revision: "1"
+        effect: "job-814"
+        profile: .Classical
+        fields
+    }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed, ark30.Error } {
+    provide { std.sys.Host, ark30.Native } {
+        let evidence = std.sys.Fs.read("$KIT/sample/evidence.json")?
+        let receipt = std.sys.Fs.read("$KIT/sample/receipt.json")?
+        let pin = std.sys.Fs.read_text("$KIT/sample/pin.txt")?.trim()
+        let file = std.sys.Fs.read("$KIT/preview.txt")?
+        let ok = ark30.verify_receipt(evidence, receipt, pin, expected(file))?
+        std.sys.Stdio.write_out("Verified ${ok.effect} under policy ${ok.policy}. Delivery ${ok.delivery}.\n")?
+        file.push(33)
+        let changed = try ark30.verify_receipt(evidence, receipt, pin, expected(file))
+        assert changed is .Err(.Rejected)
+        std.sys.Stdio.write_out("Rejected a different file. No job was dispatched.\n")?
+    }
+}

@@ -1,0 +1,62 @@
+namespace example
+
+test "RC2 history requires the complete expected action and independent trust inputs" {
+    provide { std.sys.Host, ark30.Native } {
+        let evidence = std.sys.Fs.read("$KIT/sample/evidence.json")?
+        let receipt = std.sys.Fs.read_text("$KIT/sample/receipt.json")?
+        let pin = std.sys.Fs.read_text("$KIT/sample/pin.txt")?.trim()
+        let action = expected(std.sys.Fs.read("$KIT/preview.txt")?)
+        let approval = ark30.verify_receipt(evidence, receipt, pin, action)?
+        assert approval.kind == "historical"
+        assert approval.policy == "1"
+        assert approval.effect == "job-814"
+        assert approval.delivery == "unknown"
+
+        let wrong = pin.replace("0", "1")
+        assert wrong != pin
+        let unpinned = try ark30.verify_receipt(evidence, receipt, wrong, action)
+        assert unpinned is .Err(.Rejected)
+        let changed = receipt.replace("job-814", "job-815")
+        let mismatch = try ark30.verify_receipt(evidence, changed, pin, action)
+        assert mismatch is .Err(.Rejected)
+        let duplicate = receipt.replace(r#""tenant""#, r#""tenant":"sandbox","tenant""#)
+        let ambiguous = try ark30.verify_receipt(evidence, duplicate, pin, action)
+        assert ambiguous is .Err(.Rejected)
+
+        let different = action.clone()
+        different.revision = "2"
+        let revised = try ark30.verify_receipt(evidence, receipt, pin, different)
+        assert revised is .Err(.Rejected)
+        different = action.clone()
+        different.approver = "other"
+        let outsider = try ark30.verify_receipt(evidence, receipt, pin, different)
+        assert outsider is .Err(.Rejected)
+        different = action.clone()
+        different.profile = .Standard
+        let profile = try ark30.verify_receipt(evidence, receipt, pin, different)
+        assert profile is .Err(.Rejected)
+        different = action.clone()
+        different.fields.insert("project", "other")
+        let modified = try ark30.verify_receipt(evidence, receipt, pin, different)
+        assert modified is .Err(.Rejected)
+    }
+}
+
+test "exact 8 MiB evidence limit and 256 KiB receipt limit" {
+    provide { std.sys.Host, ark30.Native } {
+        let evidence = std.sys.Fs.read("$KIT/sample/evidence.json")?
+        let receipt = std.sys.Fs.read("$KIT/sample/receipt.json")?
+        let pin = std.sys.Fs.read_text("$KIT/sample/pin.txt")?.trim()
+        let action = expected(std.sys.Fs.read("$KIT/preview.txt")?)
+        let padded = Vec.filled<u8>(ark30.MAX_EVIDENCE, 32)
+        for i in 0..evidence.len() { padded[i] = evidence[i] }
+        let exact = ark30.verify_receipt(padded, receipt, pin, action)?
+        assert exact.effect == "job-814"
+        padded.push(32)
+        let large = try ark30.verify_receipt(padded, receipt, pin, action)
+        assert large is .Err(.TooLarge)
+        let other = Vec.filled<u8>(ark30.MAX_DOCUMENT + 1, 32)
+        let oversized = try ark30.verify_receipt(evidence, other, pin, action)
+        assert oversized is .Err(.TooLarge)
+    }
+}

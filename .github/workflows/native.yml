@@ -1,0 +1,76 @@
+name: Native Blood kits
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/native.yml"
+      - "ark30/**"
+      - "example/**"
+      - "native/**"
+      - "workspace.blood"
+      - "package.lock"
+      - "*.py"
+      - "KIT.md"
+      - "LICENSE*"
+      - "NOTICE"
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            platform: macos-arm64
+            digest: d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566
+          - runner: ubuntu-24.04-arm
+            platform: linux-arm64
+            digest: 68a0dd09f4386ee8a39c4120857e015fc94afa1830ca98341bb7a0fb294b2249
+          - runner: ubuntu-24.04
+            platform: linux-x86_64
+            digest: 0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84
+    env:
+      BUILD_PLATFORM: ${{ matrix.platform }}
+      BLOOD_TOOLCHAIN: local
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified Blood 0.0.25 and locked Rust inputs
+        shell: bash
+        env:
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          uname -sm
+          clang --version
+          mkdir "$RUNNER_TEMP/blood-sdk"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' \
+            -o "$RUNNER_TEMP/blood.tar.gz" \
+            "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-$BUILD_PLATFORM.tar.gz"
+          echo "$DIGEST  $RUNNER_TEMP/blood.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/blood.tar.gz" -C "$RUNNER_TEMP/blood-sdk"
+          echo "$RUNNER_TEMP/blood-sdk" >> "$GITHUB_PATH"
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
+          cargo +1.88.0 fetch --locked --manifest-path native/Cargo.toml
+      - name: Build, test and check independent consumer
+        shell: bash
+        run: |
+          set -euo pipefail
+          blood --version
+          python3 -B package.py --expect "$BUILD_PLATFORM"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ark-30-blood-0.4.0-${{ matrix.platform }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

@@ -1,0 +1,6 @@
+.blood/
+__pycache__/
+native/target/
+ark30/lib/
+out/
+.DS_Store

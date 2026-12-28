@@ -1,0 +1,126 @@
+namespace example
+
+@derive(std.Json)
+priv struct WalletFixture {
+    @std.Json(raw) review: str
+    @std.Json(raw) checkpoint: str
+    pin: str
+    now: u64
+    message: str
+    signatures: Map<str, str>
+}
+
+@derive(std.Json)
+priv struct SignedProof {
+    payload: str
+    account_signature: str
+    additional_signature: str
+}
+
+priv fn wallet_terms() -> ark30.ExpectedAction {
+    let action = expected("")
+    action.fields.insert("artifact", "abababababababababababababababababababababababababababababababab")
+    action.profile = .HybridStandard
+    action
+}
+
+@derive(Copy, Eq)
+priv enum Choice { Approve, Decline, BadSignature, WrongLength }
+
+// No private keys. Release only the recorded signature for the exact fixture
+// message and algorithm. The Rust verifier checks it against the slot key.
+priv layer Replay(move fixture: WalletFixture, move choice: Choice): ark30.Wallet {
+    fn now() -> u64 { fixture.now }
+
+    fn confirm(display: ark30.ReviewedAction) -> bool {
+        choice != .Decline && display.effect == "job-814" && display.slots.len() == 2
+    }
+
+    fn sign(slot: ark30.Slot, message: [u8]) -> Vec<u8> fails { ark30.Error } {
+        assert choice != .Decline
+        if std.enc.hex_str(message) != fixture.message { fail .SignerFailed }
+        if choice == .BadSignature { return Vec.filled<u8>(64, 0) }
+        if choice == .WrongLength { return [] }
+        let key = match slot.algorithm {
+            .Ed25519 => "ed25519"
+            .Secp256k1 => "ecdsa-secp256k1"
+        }
+        let hex = fixture.signatures.get(key) catch { _ => fail .SignerFailed }
+        std.enc.hex_decode_vec(hex) catch { _ => fail .SignerFailed }
+    }
+}
+
+// Advance the simulated clock across the consent prompt. A signature request
+// after expiry would return SignerFailed and fail the test.
+priv layer SlowConsent: ark30.Wallet needs { std.sys.Clock } {
+    fn now() -> u64 { 1800000000 + std.sys.Clock.now() / 1000000000 }
+    fn confirm(_display: ark30.ReviewedAction) -> bool { true }
+    fn sign(_slot: ark30.Slot, _message: [u8]) -> Vec<u8> fails { ark30.Error } {
+        fail .SignerFailed
+    }
+}
+
+test "expiry during confirmation stops before the first signature request" {
+    provide { std.sys.Host, ark30.Native } {
+        let input = std.sys.Fs.read_text("$KIT/dual.json")?
+        let f = std.json.decode<WalletFixture>(input)?
+        provide { std.sys.Clock.Test, SlowConsent } {
+            std.sys.Clock.Test.set_step(std.time.Duration { ns: 60000000000 })
+            let stale = try ark30.review_and_sign(f.review, f.checkpoint, f.pin, wallet_terms())
+            assert stale is .Err(.Rejected)
+        }
+    }
+}
+
+test "both account orders produce a checked proof for the exact reviewed bytes" {
+    provide { std.sys.Host, ark30.Native } {
+        let files = ["dual", "dual-reversed"]
+        let action = wallet_terms()
+        for path in files {
+            let input = std.sys.Fs.read_text("$KIT/$path.json")?
+            let f = std.json.decode<WalletFixture>(input)?
+            let display = ark30.review_action(f.review, f.checkpoint, f.pin, action, f.now)?
+            let first = if path == "dual" { ark30.Algorithm.Ed25519 } else { ark30.Algorithm.Secp256k1 }
+            assert display.slots[0].algorithm == first
+            assert display.slots[1].algorithm != first
+            assert display.expires_at == "1800000060"
+            assert display.fields.get("artifact")? == action.fields.get("artifact")?
+            provide { Replay(f.clone(), .Approve) } {
+                let signed = ark30.review_and_sign(f.review, f.checkpoint, f.pin, action)?
+                let proof = std.json.decode<SignedProof>(signed)?
+                let primary = if path == "dual" { "ed25519" } else { "ecdsa-secp256k1" }
+                let other = if path == "dual" { "ecdsa-secp256k1" } else { "ed25519" }
+                assert proof.account_signature == f.signatures.get(primary)?
+                assert proof.additional_signature == f.signatures.get(other)?
+                let payload = std.enc.hex_decode_vec(proof.payload)?
+                let result = ark30.verify_proof(signed, f.checkpoint, f.pin, action.operation, payload, action.profile, f.now)?
+                assert !result.committed
+            }
+        }
+    }
+}
+
+test "refusal, invalid signatures, stale review and inconsistent expectations stop signing" {
+    provide { std.sys.Host, ark30.Native } {
+        let input = std.sys.Fs.read_text("$KIT/dual.json")?
+        let f = std.json.decode<WalletFixture>(input)?
+        let action = wallet_terms()
+        provide { Replay(f.clone(), .Decline) } {
+            let refused = try ark30.review_and_sign(f.review, f.checkpoint, f.pin, action)
+            assert refused is .Err(.Refused)
+        }
+        provide { Replay(f.clone(), .BadSignature) } {
+            let invalid = try ark30.review_and_sign(f.review, f.checkpoint, f.pin, action)
+            assert invalid is .Err(.Rejected)
+        }
+        provide { Replay(f.clone(), .WrongLength) } {
+            let short = try ark30.review_and_sign(f.review, f.checkpoint, f.pin, action)
+            assert short is .Err(.SignerFailed)
+        }
+        let stale = try ark30.review_action(f.review, f.checkpoint, f.pin, action, f.now + 60)
+        assert stale is .Err(.Rejected)
+        action.request = "req-815"
+        let changed = try ark30.review_action(f.review, f.checkpoint, f.pin, action, f.now)
+        assert changed is .Err(.Rejected)
+    }
+}

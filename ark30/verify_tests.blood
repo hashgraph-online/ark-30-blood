@@ -1,0 +1,41 @@
+namespace ark30
+
+test "the native package rejects malformed and oversized frames" {
+    provide { Native } {
+        let bad = try verify_proof("{}", "{}", "invalid", "action", "", .Root, 0)
+        assert bad is .Err(.Rejected)
+        let payload = Vec.filled<u8>(MAX_PAYLOAD + 1, 0)
+        let large = try verify_proof("{}", "{}", "invalid", "action", payload, .Root, 0)
+        assert large is .Err(.TooLarge)
+        let doc = Vec.filled<u8>(MAX_DOCUMENT + 1, 0)
+        let large_doc = try verify_proof(doc, "{}", "invalid", "action", "", .Root, 0)
+        assert large_doc is .Err(.TooLarge)
+    }
+}
+
+test "custom schema retains field order, kind, units and decimal text" {
+    let spec = ActionSpec {
+        operation: "report.export"
+        schema_version: 2
+        fields: [
+            Field { name: "project", kind: r#""id""# },
+            Field { name: "size", kind: r#"{"uint":"bytes"}"# }
+        ]
+        queued: false
+    }
+    let fields = Map.new<str, str>()
+    fields.insert("project", "docs")
+    fields.insert("size", "9007199254740993")
+    let expected = ExpectedAction {
+        tenant: "sandbox", approver: "maintainer", request: "id", operation: "report.export"
+        schema_version: 2, resource: "r", revision: "18446744073709551615", effect: "export"
+        profile: .HybridProtected, fields, spec: .Some(spec)
+    }
+    let json = std.json.encode(expected)
+    assert json.contains(r#""profile":"hybrid-protected""#)
+    assert json.contains(r#""size":"9007199254740993""#)
+    assert json.contains(r#""revision":"18446744073709551615""#)
+    assert json.contains(r#""schemaVersion":2"#)
+    assert json.contains(r#""schema_version":2"#)
+    assert json.contains(r#""kind":{"uint":"bytes"}"#)
+}

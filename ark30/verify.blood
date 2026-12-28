@@ -1,0 +1,121 @@
+namespace ark30
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "kebab-case")
+pub enum Profile { Classical, HybridStandard, HybridProtected, Standard, Protected, Root }
+
+/// Registered field kind in Adaptive/1 JSON, such as "id" or {"uint":"minor"}.
+@derive(std.Json)
+pub struct Field {
+    pub name: str
+    @std.Json(raw)
+    pub kind: str
+}
+
+@derive(std.Json)
+pub struct ActionSpec {
+    pub operation: str
+    pub schema_version: u32
+    pub fields: Vec<Field>
+    pub queued: bool
+}
+
+/// Supply these values from an independent application record. Revision and
+/// numeric field values use canonical decimal strings, including above 2^53.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct ExpectedAction {
+    pub tenant: str
+    pub approver: str
+    pub request: str
+    pub operation: str
+    pub schema_version: u32
+    pub resource: str
+    pub revision: str
+    pub effect: str
+    pub profile: Profile
+    pub fields: Map<str, str>
+    pub spec: Option<ActionSpec> = .None
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct ReceiptRequest {
+    genesis_pin: str
+    expected: ExpectedAction
+}
+
+/// A prior decision only. Delivery remains unknown.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields: true)
+pub struct HistoricalApproval {
+    pub kind: str
+    pub delivery: str
+    pub operation: str
+    pub effect: str
+    pub tenant: str
+    pub approver: str
+    pub request: str
+    pub resource: str
+    pub revision: str
+    pub profile: Profile
+    pub fields: Map<str, str>
+    pub schema_version: u32
+    pub schema_digest: str
+    pub identity: str
+    pub domain: str
+    pub network: str
+    pub sequence: str
+    pub policy: str
+    pub accepted_at: str
+}
+
+/// Check original evidence against a separately authenticated receipt and
+/// independently pinned genesis fingerprint. Never dispatch from this result.
+pub fn verify_receipt(
+    evidence: [u8], receipt: [u8], genesis_pin: str, expected: ExpectedAction,
+) -> HistoricalApproval needs { Native } fails { Error } {
+    let meta = ReceiptRequest { genesis_pin: genesis_pin.clone(), expected: expected.clone() }
+    let result = call<HistoricalApproval>(4, std.json.encode(meta), evidence, receipt)?
+    if result.kind != "historical" || result.delivery != "unknown" { fail .Unavailable }
+    result
+}
+
+@derive(std.Json)
+priv struct ProofRequest {
+    pin: str
+    operation: str
+    payload: str
+    profile: Profile
+    now: str
+}
+
+/// A candidate checkpoint for the authority. No transaction has been committed.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields: true)
+pub struct ProofResult {
+    pub kind: str
+    pub committed: bool
+    pub profile: Profile
+    pub next_sequence: str
+    pub candidate_checkpoint: str
+}
+
+/// Require the authenticated current checkpoint, its pin, the exact expected
+/// action bytes and profile, and trusted Unix seconds. Never fall back.
+pub fn verify_proof(
+    proof: [u8], checkpoint: [u8], pin: str,
+    operation: str, payload: [u8], profile: Profile, now: u64,
+) -> ProofResult needs { Native } fails { Error } {
+    if payload.len > MAX_PAYLOAD { fail .TooLarge }
+    let meta = ProofRequest {
+        pin: pin.clone()
+        operation: operation.clone()
+        payload: std.enc.hex_str(payload)
+        profile
+        now: "$now"
+    }
+    let result = call<ProofResult>(1, std.json.encode(meta), proof, checkpoint)?
+    if result.kind != "proof" || result.committed || result.profile != profile { fail .Unavailable }
+    result
+}
