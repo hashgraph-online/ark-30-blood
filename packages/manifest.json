@@ -1,31 +1,44 @@
 {
   "package": "ark30",
   "version": "0.4.0",
-  "source_commit": "9db808371614b9dcc5e2ec3a51222e701f74b09d",
-  "workflow_run": "https://github.com/hashgraph-online/ark-30-blood/actions/runs/52360920417",
+  "source_commit": "179a24385ebd2d58d4a9128529c9477c9ddf74f2",
+  "workflow_run": "https://github.com/hashgraph-online/ark-30-blood/actions/runs/52374636800",
   "blood": "0.0.25",
   "rust": "1.88.0",
   "targets": {
     "linux-arm64": {
-      "job": 161952378742,
-      "artifact": 18077357234,
-      "zip_sha256": "cb40ccd8936ff7d7f151417ae0a40458bd5bc7bb4850bb254bf35e6a5ce600da",
-      "library_sha256": "99a58d839fd25269f371ad38971a70b62c3593ae5dc5f2d90e570ae70eeabaca",
-      "objects": 391
+      "job": 161999412045,
+      "artifact": 18081114748,
+      "zip_sha256": "c12aaf427cc474c3da667076cd0a21be12ad7da78a24ddafda39c78e89281d4f",
+      "library_sha256": "22464babddd16f77aab3a956ab69e452b9d32ea52ccf5bfcbfbd3cc86f2e9487",
+      "objects": 391,
+      "zip_bytes": 2196205
     },
     "linux-x86_64": {
-      "job": 161952379081,
-      "artifact": 18077212593,
-      "zip_sha256": "27ddccacfd803b59d0508cc24499bd844174eae3a9918fb731d81d612e15c250",
-      "library_sha256": "ce64406022fc6f60d448397c3ba5a8fbaa4372543c268dcf726ee44621b39921",
-      "objects": 293
+      "job": 161999412655,
+      "artifact": 18081364426,
+      "zip_sha256": "748150052bf6808e2da8bff5e756472efba27be1755e0ab621878295ac41ebba",
+      "library_sha256": "41004ca5a53bb55bf2d790dd01a42b5b899fd93048f7a58cf8813c9094402322",
+      "objects": 293,
+      "zip_bytes": 2292836
     },
     "macos-arm64": {
-      "job": 161952379252,
-      "artifact": 18078750129,
-      "zip_sha256": "0d03f77ff86bd18312f9ef75edd45ba61c5ec38822da059b849cd53e5a87f46d",
-      "library_sha256": "5df26f7bc9b05f18649255142148d183e69cf33afa0a299c3d711caec04ebc7a",
-      "objects": 359
+      "job": 161999412757,
+      "artifact": 18082693046,
+      "zip_sha256": "7f81cf0299c0049c8468c35caffcc21008c559bed664b5935845a8545bf17797",
+      "library_sha256": "8968053b16c356140d4f820b88f1d458959248430b32e09f7616b1b0b96aff2c",
+      "objects": 359,
+      "zip_bytes": 2100717
     }
-  }
+  },
+  "registry": {
+    "name": "hol-ark30-adaptive",
+    "version": "0.4.0",
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "f2297159f778b22a0f17f118df829199b3ce5082a3b450f01fc7f1637198d5d4",
+    "features": [
+      "app"
+    ]
+  },
+  "lock_sha256": "9b70fca9cb6e36cb4028a63a73e19de9d37aa7aac045dc855af83556b9181c32"
 }
