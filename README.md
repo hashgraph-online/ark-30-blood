@@ -2,6 +2,40 @@
 
 **Private evaluation of Adaptive 0.4.0 with Blood 0.0.25.** Verify a historical receipt or signed proof offline, or ask a wallet to sign a reviewed action. Use synthetic inputs only. The package is `ark30` in Blood and the source repository is [ark-30-blood](https://github.com/hashgraph-online/ark-30-blood).
 
+## Install the reviewed package
+
+Use [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25), a native Clang toolchain and Git access to this private repository. Run the matching command from your Blood project. Keep the resulting `package.lock` in version control.
+
+**macOS ARM64**
+
+```sh
+blood pkg add github:hashgraph-online/ark-30-blood@f7b73be966535629e0e95452c28b60736fbc66a7 --path packages/macos-arm64 --name ark30 --allow-ffi
+```
+
+**Linux ARM64**
+
+```sh
+blood pkg add github:hashgraph-online/ark-30-blood@f7b73be966535629e0e95452c28b60736fbc66a7 --path packages/linux-arm64 --name ark30 --allow-ffi
+```
+
+**Linux x86-64**
+
+```sh
+blood pkg add github:hashgraph-online/ark-30-blood@f7b73be966535629e0e95452c28b60736fbc66a7 --path packages/linux-x86_64 --name ark30 --allow-ffi
+```
+
+The package folders contain the reviewed native static libraries. No Cargo build is required to use them. Choose the correct architecture when creating the lock. The Linux kits target glibc. See the [review and build evidence](REVIEW.md) and [SHA-256 manifest](packages/manifest.json).
+
+```blood
+pub fn check_history(
+    evidence: [u8], receipt: [u8], pin: str, expected: ark30.ExpectedAction,
+) -> ark30.HistoricalApproval needs { ark30.Native } fails { ark30.Error } {
+    ark30.verify_receipt(evidence, receipt, pin, expected)?
+}
+```
+
+Provide `ark30.Native` at the application root, as in the [example](example/main.blood). Never dispatch a new job on the strength of a historical receipt.
+
 ## Try a native kit
 
 Select the matching macOS arm64, Linux arm64 or Linux x86-64 kit in the [private build runs](https://github.com/hashgraph-online/ark-30-blood/actions/workflows/native.yml). Linux targets use glibc. After downloading the workflow artifact, check the inner ZIP against its SHA-256 record. Unpack the ZIP and run the following from its root with [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25) and Clang 16 or newer.
@@ -15,12 +49,13 @@ The [example](example/main.blood) checks a file against a historical approval fo
 
 ## Build from a clean clone
 
-The source tree contains the verifier snapshot and all synthetic fixtures. The source build stage produces the platform-specific static library. A fresh source clone needs this stage before linking. Use Python 3.11+, Git, Rust 1.88.0, Clang and the pinned Blood release. Run from the repository root.
+The source tree contains the verifier snapshot and all synthetic fixtures. A source build produces a local static library in `ark30/lib` and leaves the reviewed copies in `packages/` alone. Use Python 3.11+, Git, Rust 1.88.0, Clang and the pinned Blood release. Run from the repository root.
 
 ```sh
 rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy
 cargo +1.88.0 fetch --locked --manifest-path native/Cargo.toml
 python3 -B package.py
+python3 -B test_install.py --reviewed
 ```
 
 The packaging command runs offline after toolchain setup and Cargo fetch. It checks the Rust source snapshot and target, runs Rust and Blood suites, installs into an independent consumer from a temporary local Git repository and tests the extracted kit. The result is a ZIP and checksum under `out/`. Use `--out another-folder` to retain a previous build. For development, `python3 -B build.py --check` builds the archive and runs the workspace checks.
