@@ -60,6 +60,10 @@ python3 -B test_install.py --reviewed
 
 The packaging command runs offline after toolchain setup and Cargo fetch. It checks the Rust source snapshot and target, runs Rust and Blood suites, installs into an independent consumer from a temporary local Git repository and tests the extracted kit. The result is a ZIP and checksum under `out/`. Use `--out another-folder` to retain a previous build. For development, `python3 -B build.py --check` builds the archive and runs the workspace checks.
 
+## Authority and post-quantum validation
+
+See the [one-hour soak and policy-transition checks](SOAK.md). Run `python3 -B soak/run.py --out out/hour` against the pinned package on a supported host. For the shorter eight-test consumer suite with native diagnostics, run `python3 -B test_install.py --reviewed --diagnostics`. The latter exercises a Root-authorized policy change followed by a Hybrid Standard approval. Both commands use synthetic inputs.
+
 ## Interface and trust
 
 Read the [consumer guide](KIT.md), [manifest](ark30/package.blood) and [wallet contract](ark30/wallet.blood). With the library in a sibling workspace directory, grant the one native dependency explicitly.
