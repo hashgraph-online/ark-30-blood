@@ -1,6 +1,6 @@
 # Native build review for ARK-30 Adaptive 0.4.0
 
-**28 December 2026 · Private evaluation only.** The [reviewed packages](https://github.com/hashgraph-online/ark-30-blood/tree/59ec4a406205db22c91c53029e37a310d7d506f1/packages) use the [published Rust crate](https://crates.io/crates/hol-ark30-adaptive/0.4.0). This engineering review grants no production or distribution approval.
+**28 December 2026 · Native package evaluation.** The [reviewed packages](https://github.com/hashgraph-online/ark-30-blood/tree/59ec4a406205db22c91c53029e37a310d7d506f1/packages) use the [published Rust crate](https://crates.io/crates/hol-ark30-adaptive/0.4.0). This engineering review grants no production or distribution approval.
 
 ## Dependency identity
 
@@ -26,7 +26,8 @@ python3 -B review.py ark-30-blood-0.4.0-macos-arm64.zip macos-arm64 7f81cf0299c0
 
 ## Checks
 
-- The [committed-package run](https://github.com/hashgraph-online/ark-30-blood/actions/runs/52375724497) rebuilt all three kits with identical library and inner ZIP hashes. A fresh Mac consumer installed the pinned package from private GitHub over HTTPS, fetched offline and passed eight release tests. The [one-hour results](soak/RESULTS.md) cover all three targets.
+- The [committed-package run](https://github.com/hashgraph-online/ark-30-blood/actions/runs/52375724497) rebuilt all three kits with identical library and inner ZIP hashes. A fresh Mac consumer installed the pinned package over HTTPS while the repository was private, fetched offline and passed eight release tests. The [one-hour results](soak/RESULTS.md) cover all three targets.
+- The [onboarding run](https://github.com/hashgraph-online/ark-30-blood/actions/runs/52392444148) exercised ten setup tests and the [read-only Blood demo](onboarding/README.md) on all three platforms. These checks are separate from the timed workload.
 - During the earlier snapshot evaluation the local macOS AddressSanitizer runtime timed out even on a standalone C control. The sanitizer results used here come from the clean hosted machines. All three ran the registry-backed consumer successfully.
 - Two Rust ABI tests, two archive review tests, eight optimized Blood workspace tests, eight extracted-kit tests and eight consumer tests passed on each runner. Rustfmt, Clippy with warnings denied and Blood lint passed. The native diagnostics also ran all eight consumer tests separately under AddressSanitizer, UndefinedBehaviorSanitizer and both allocator guard modes. The Rust archive itself stays prebuilt.
 - The published crate passed 23 additional tests on macOS ARM64 covering the application host, migration, dual-key compatibility and portable verification. The supplemental upstream run used its own lockfile and Rust 1.89.0 for the optional SQLite test dependency. The Blood build does not enable SQLite or the CLI.
