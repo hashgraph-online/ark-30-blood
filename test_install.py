@@ -38,6 +38,7 @@ def reviewed_files(label, folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reviewed", action="store_true", help="install the pinned native kit from HEAD")
+    parser.add_argument("--diagnostics", action="store_true", help="also instrument the native Blood tests")
     args = parser.parse_args()
     label, _ = platform_id()
     subdir = f"packages/{label}" if args.reviewed else "ark30"
@@ -89,6 +90,14 @@ def main():
         blood("check", "--frozen")
         blood("test", "--engine", "native", "--frozen")
         blood("run", "example.main", "--frozen")
+        if args.diagnostics:
+            # Instrument the consumer. The linked Rust archive stays unchanged.
+            env.update(BLOOD_NO_VERDICT_CACHE="1", UBSAN_OPTIONS="halt_on_error=1",
+                       ASAN_OPTIONS="halt_on_error=1")
+            for mode in ("--ubsan", "--guard", "--guard=underflow", "--asan"):
+                print(f"Running {mode} against the {label} consumer", flush=True)
+                blood("test", "--engine", "native", "--release", "--frozen",
+                      "--timeout=120", "--show-output", mode)
 
 
 if __name__ == "__main__":
