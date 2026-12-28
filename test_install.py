@@ -55,6 +55,10 @@ def main():
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+        # Exercise a real reference-host transition in both consumer installs.
+        # These extra tests and public fixtures stay out of the library.
+        (app / "example/fixtures/transition.json").write_bytes((ROOT / "soak/transition.json").read_bytes())
+        (app / "example/authority_tests.blood").write_bytes((ROOT / "soak/authority_tests.blood").read_bytes())
         (app / "package.blood").write_text(CONSUMER)
         # The unsigned fixture commit exists only in this temporary repository.
         def git(*args):

@@ -9,6 +9,8 @@ on:
       - "example/**"
       - "native/**"
       - "packages/**"
+      - "soak/authority_tests.blood"
+      - "soak/transition.json"
       - "workspace.blood"
       - "package.lock"
       - "*.py"
